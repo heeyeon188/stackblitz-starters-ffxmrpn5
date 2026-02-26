@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>BlockMode - Analysis</title>
+  <style>
+    body{font-family:system-ui,'Segoe UI'; background:#f1f5f9; margin:0; padding:24px;}
+    .wrap{max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:14px;}
+    .card{background:white; border:1px solid #e2e8f0; border-radius:18px; padding:16px; box-shadow:0 6px 18px rgba(0,0,0,.04);}
+    .title{font-weight:900; font-size:16px;}
+    .sub{color:#64748b; font-size:12px; margin-top:6px;}
+    .insight{font-size:14px; font-weight:800; margin-top:12px; line-height:1.4;}
+    .pill{display:inline-flex; gap:8px; align-items:center; font-weight:900; font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid #e2e8f0; background:#f8fafc;}
+    .grid{display:grid; grid-template-columns:1fr 1fr; gap:14px;}
+    button{cursor:pointer; border:none; border-radius:12px; padding:10px 14px; font-weight:900;}
+    .btn{background:#111827; color:white;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="title">📈 AI Insights</div>
+      <div class="sub">최근 14~30일 기록 기반. (rating/세션/RR 포함)</div>
+      <button class="btn" onclick="runAnalysis()">새로고침</button>
+    </div>
+
+    <div id="insights" class="grid"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import { getFirestore, collection, query, where, getDocs, Timestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcDK7O30Mqc3F4QYHE_hIW3sdC2XUATHg",
+      authDomain: "blocktime-32ccd.firebaseapp.com",
+      projectId: "blocktime-32ccd",
+      storageBucket: "blocktime-32ccd.firebasestorage.app",
+      messagingSenderId: "749078033408",
+      appId: "1:749078033408:web:0130d9e907080b62df54e5",
+      measurementId: "G-QV3HCCEF4H"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) location.href = "index.html";
+      currentUser = user;
+      await runAnalysis();
+    });
+
+    function cardHTML(title, pillText, insight) {
+      return `
+        <div class="card">
+          <div class="title">${title}</div>
+          <div class="sub"><span class="pill">${pillText}</span></div>
+          <div class="insight">${insight}</div>
+        </div>
+      `;
+    }
+
+    function byDayKey(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+    async function fetchLogs(days=30){
+      const since = new Date(); since.setDate(since.getDate() - days);
+      const q = query(
+        collection(db, "focus_logs"),
+        where("userId","==",currentUser.uid),
+        where("startTime", ">=", Timestamp.fromDate(since))
+      );
+      const snap = await getDocs(q);
+      const logs = [];
+      snap.forEach(doc=>{
+        const x = doc.data();
+        logs.push({
+          start: x.startTime?.toDate?.() || new Date(),
+          duration: Number(x.duration||0),
+          rating: Number(x.rating||0),
+          category: x.category || "Focus",
+          isSuccess: x.isSuccess ?? !x.isFailed,
+          isFailed: !!x.isFailed,
+          isExtended: !!x.isExtended,
+          breakSeconds: Number(x.breakSeconds||0),
+          RR: Number(x.RR||0),
+          sessionId: x.sessionId || null,
+          endedBy: x.endedBy || "timer"
+        });
+      });
+      logs.sort((a,b)=>a.start-b.start);
+      return logs;
+    }
+
+    function mean(arr){ if(!arr.length) return 0; return arr.reduce((a,b)=>a+b,0)/arr.length; }
+    function pct(a,b){ if(b===0) return 0; return Math.round((a/b)*100); }
+
+    // ---- Insight #1: 30m + 5m breaks => consistency lift (computed for THIS user)
+    function insightConsistency(logs){
+      // define "30m block": plannedDuration==1800 ideally, but we only have duration.
+      // We'll treat duration in [25m..35m] as 30m-ish for robustness.
+      const dayMap = new Map(); // dayKey -> logs
+      logs.forEach(l=>{
+        const k = byDayKey(l.start);
+        if(!dayMap.has(k)) dayMap.set(k, []);
+        dayMap.get(k).push(l);
+      });
+
+      const days = Array.from(dayMap.keys()).sort();
+      const hasAny = days.map(d=>dayMap.get(d).length>0);
+
+      // weekly consistency: last 14 days, % of days with >=1 block
+      const last14 = days.slice(-14);
+      const dayDone = last14.filter(d=>dayMap.get(d).length>0).length;
+      const baseConsistency = pct(dayDone, last14.length || 14);
+
+      // identify “30m blocks with ~5m breaks”
+      // We'll look at consecutive logs in same session and compute break between them using stored breakSeconds.
+      const good = logs.filter(l=>{
+        const is30 = (l.duration>=1500 && l.duration<=2100);
+        const is5mBreak = (l.breakSeconds>=240 && l.breakSeconds<=420); // 4~7m
+        return is30 && is5mBreak;
+      });
+
+      // consistency of days where user did at least one "good" pattern
+      const goodDays = new Set(good.map(l=>byDayKey(l.start)));
+      const goodDayDone = last14.filter(d=>goodDays.has(d)).length;
+      const goodConsistency = pct(goodDayDone, last14.length || 14);
+
+      const lift = goodConsistency - baseConsistency;
+
+      return {
+        title: "1) Weekly consistency pattern",
+        pill: "30m + ~5m breaks",
+        text: lift>0
+          ? `최근 14일 기준, “30분 블록 + 약 5분 휴식” 패턴이 있는 날은 주간 일관성이 **${lift}%p** 더 높았어요. (기본 ${baseConsistency}% → 패턴 적용 ${goodConsistency}%)`
+          : `최근 14일 기준, “30분 블록 + 약 5분 휴식” 패턴이 주간 일관성을 뚜렷하게 올리진 않았어요. (기본 ${baseConsistency}% / 패턴 ${goodConsistency}%)`
+      };
+    }
+
+    // ---- Insight #2: Peak time based on self-rate + session length logic
+    function insightPeakTime(logs){
+      const hourRatings = Array.from({length:24}, ()=>[]);
+      logs.forEach(l=>{
+        if(l.rating>0) hourRatings[l.start.getHours()].push(l.rating);
+      });
+      const avg = hourRatings.map(arr=>mean(arr));
+      const maxVal = Math.max(...avg);
+      if(maxVal<=0){
+        return { title:"2) Peak focus time", pill:"Self-rate 기반", text:"아직 rating 데이터가 부족해요. 블록 끝날 때 1~5점을 5회 이상만 쌓이면 피크 타임을 보여줄 수 있어요." };
+      }
+      const peakHour = avg.indexOf(maxVal);
+      const endHour = (peakHour+2)%24;
+      return {
+        title:"2) Peak focus time",
+        pill:"Self-rate + session",
+        text:`평균 몰입 점수가 가장 높은 시간대는 **${String(peakHour).padStart(2,'0')}:00~${String(endHour).padStart(2,'0')}:00**예요. 세션은 RR>0.5 또는 STOP 시 종료되며, RR<0.2로 유지할수록 점수가 더 안정적으로 높게 나오는 경향이 있어요.`
+      };
+    }
+
+    // ---- Insight #3: success rate drops after 3 consecutive blocks
+    function insightDropAfter3(logs){
+      // build consecutive-success run lengths within same sessionId
+      let runs = [];
+      let current = {len:0, after3: {s:0, n:0}, first3: {s:0, n:0}};
+      let lastSess = null;
+
+      logs.forEach(l=>{
+        if(l.sessionId !== lastSess){
+          if(current.len>0) runs.push(current);
+          current = {len:0, after3:{s:0,n:0}, first3:{s:0,n:0}};
+          lastSess = l.sessionId;
+        }
+        current.len += 1;
+
+        if(current.len <= 3){
+          current.first3.n += 1;
+          current.first3.s += l.isSuccess ? 1 : 0;
+        } else {
+          current.after3.n += 1;
+          current.after3.s += l.isSuccess ? 1 : 0;
+        }
+      });
+      if(current.len>0) runs.push(current);
+
+      const first3N = runs.reduce((a,r)=>a+r.first3.n,0);
+      const first3S = runs.reduce((a,r)=>a+r.first3.s,0);
+      const after3N  = runs.reduce((a,r)=>a+r.after3.n,0);
+      const after3S  = runs.reduce((a,r)=>a+r.after3.s,0);
+
+      const rateFirst3 = pct(first3S, first3N);
+      const rateAfter3 = pct(after3S, after3N);
+
+      if(after3N === 0){
+        return { title:"3) Consecutive fatigue", pill:"3 blocks rule", text:`아직 한 세션에서 4블록 이상 쌓인 데이터가 부족해요. (현재 1~3블록 구간 성공률: ${rateFirst3}%)` };
+      }
+
+      const drop = rateFirst3 - rateAfter3;
+      return {
+        title:"3) Consecutive fatigue",
+        pill:"세션 내 연속 블록",
+        text: drop>0
+          ? `세션에서 **3블록 이후** 성공률이 **${drop}%p** 떨어져요. (1~3블록 ${rateFirst3}% → 4블록+ ${rateAfter3}%)`
+          : `세션에서 3블록 이후 성공률 하락은 뚜렷하지 않아요. (1~3블록 ${rateFirst3}% / 4블록+ ${rateAfter3}%)`
+      };
+    }
+
+    // ---- Insight #4: success drops after having X minutes break; recommend optimal break window
+    function insightBreakWindow(logs){
+      // bucket break minutes and compute next-block rating (or success)
+      // Use logs with rating>0
+      const buckets = [
+        {name:"0-5", min:0, max:5},
+        {name:"6-10", min:6, max:10},
+        {name:"11-15", min:11, max:15},
+        {name:"16-20", min:16, max:20},
+        {name:"21+", min:21, max:999}
+      ];
+      const stats = buckets.map(b=>({b, ratings:[], success:[]}));
+
+      logs.forEach(l=>{
+        const bm = Math.floor((l.breakSeconds||0)/60);
+        const s = stats.find(x=>bm>=x.b.min && bm<=x.b.max);
+        if(!s) return;
+        if(l.rating>0) s.ratings.push(l.rating);
+        s.success.push(l.isSuccess?1:0);
+      });
+
+      const best = stats
+        .map(s=>({name:s.b.name, avgR:mean(s.ratings), suc:mean(s.success), n:s.success.length}))
+        .filter(x=>x.n>=5) // need enough samples
+        .sort((a,b)=> (b.avgR - a.avgR) || (b.suc - a.suc));
+
+      if(!best.length){
+        return { title:"4) Break-time coaching", pill:"Break → next focus", text:"휴식/평점 데이터가 아직 부족해요. (각 구간 최소 5개 이상 쌓이면 최적 휴식 구간을 추천할 수 있어요.)" };
+      }
+
+      const top = best[0];
+      // parse window text for message
+      let windowText = top.name === "21+" ? "21분 이상" : `${top.name.replace("-","분~")}분`;
+      if(top.name.includes("-")){
+        const [a,b] = top.name.split("-");
+        windowText = `${a}분~${b}분`;
+      }
+
+      return {
+        title:"4) Break-time coaching",
+        pill:"RR / 휴식 최적화",
+        text:`휴식을 **${windowText}**로 가져갈 때 다음 블록 몰입(평점)이 가장 높았어요. (평균 ${top.avgR.toFixed(2)}/5, 표본 ${top.n}개)`
+      };
+    }
+
+    // ---- Insight #5: category completion rate gap
+    function insightCategoryGap(logs){
+      const map = new Map();
+      logs.forEach(l=>{
+        const k = l.category || "Focus";
+        if(!map.has(k)) map.set(k, {n:0, s:0});
+        const o = map.get(k);
+        o.n += 1; o.s += l.isSuccess?1:0;
+      });
+      const arr = Array.from(map.entries()).map(([k,v])=>({cat:k, rate:pct(v.s,v.n), n:v.n}));
+      if(arr.length<2){
+        return { title:"5) Category completion", pill:"카테고리 비교", text:"카테고리가 2개 이상 쌓이면 과목별 성공률 차이를 보여줄 수 있어요." };
+      }
+      arr.sort((a,b)=>b.rate-a.rate);
+      const best = arr[0];
+      const worst = arr[arr.length-1];
+      const gap = best.rate - worst.rate;
+      return {
+        title:"5) Category completion",
+        pill:"과목별 성공률",
+        text:`**${worst.cat}** 카테고리는 **${best.cat}**보다 완료율이 **${gap}%p** 낮아요. (${worst.rate}% vs ${best.rate}%)`
+      };
+    }
+
+    // ---- Insight #6: fatigue shift (start time shift 3 days, or success rate crash)
+    function insightFatigueShift(logs){
+      // daily first start hour, last 7~14 days
+      const dayFirst = new Map();
+      logs.forEach(l=>{
+        const k = byDayKey(l.start);
+        if(!dayFirst.has(k)) dayFirst.set(k, l.start);
+      });
+      const days = Array.from(dayFirst.entries()).sort((a,b)=>a[0].localeCompare(b[0]));
+      const last7 = days.slice(-7);
+      if(last7.length<4){
+        return { title:"6) Rhythm change detector", pill:"3일 연속 패턴", text:"최근 데이터가 더 쌓이면 “리듬 변화/지침”을 감지해서 위로+대안 블록을 제안할게요." };
+      }
+
+      const hours = last7.map(([k,d])=>d.getHours());
+      const base = hours.slice(0, Math.max(1,hours.length-3));
+      const recent3 = hours.slice(-3);
+
+      const baseAvg = Math.round(mean(base));
+      const recentAvg = Math.round(mean(recent3));
+
+      // success crash in last3 days
+      const last3keys = last7.slice(-3).map(x=>x[0]);
+      const last3logs = logs.filter(l=>last3keys.includes(byDayKey(l.start)));
+      const last3rate = pct(last3logs.filter(x=>x.isSuccess).length, last3logs.length);
+
+      const shifted = Math.abs(recentAvg - baseAvg) >= 3; // 3 hours shift
+      const crashed = last3logs.length>=5 && last3rate <= 50;
+
+      if(!shifted && !crashed){
+        return { title:"6) Rhythm change detector", pill:"컨디션 체크", text:`최근 3일 리듬은 비교적 안정적이에요. (최근 3일 첫 시작 평균 ${recentAvg}시, 성공률 ${last3rate}%)` };
+      }
+
+      return {
+        title:"6) Rhythm change detector",
+        pill:"위로 + 전략",
+        text:`최근 리듬 변화가 감지됐어요. ${shifted ? `평소 ${baseAvg}시 시작 → 최근 3일 ${recentAvg}시 시작.` : ""} ${crashed ? `성공률이 ${last3rate}%로 급락했어요.` : ""}  
+혹시 요즘 지치셨나요? 오늘은 **가벼운 20분 블록 1개만 성공**시키고 푹 쉬는 걸 추천해요.`
+      };
+    }
+
+    // ---- Insight #7: today load + low ratings => suggest short block
+    function insightTodayCoach(logs){
+      const today = new Date(); today.setHours(0,0,0,0);
+      const todayLogs = logs.filter(l=>{
+        const d = new Date(l.start); d.setHours(0,0,0,0);
+        return d.getTime() === today.getTime();
+      });
+      const totalMin = Math.floor(todayLogs.reduce((a,b)=>a+b.duration,0)/60);
+
+      const recent = logs.slice(-5).filter(l=>l.rating>0);
+      const lowStreak = recent.length>=3 && recent.slice(-3).every(l=>l.rating<=2);
+
+      if(todayLogs.length===0){
+        return { title:"7) Today coach", pill:"부담 낮추기", text:"오늘은 아직 블록 기록이 없어요. 첫 블록은 **20분**으로 가볍게 스타트해볼까요?" };
+      }
+
+      if(lowStreak){
+        return { title:"7) Today coach", pill:"Low rating streak", text:`최근 몰입 점수가 낮게 이어졌어요(1~2점 연속). 오늘은 무리하지 말고 **20분 블록**으로 워밍업부터 추천해요. (오늘 누적 ${totalMin}분)` };
+      }
+
+      // example mention: 40m blocks 3
+      const long40 = todayLogs.filter(l=>l.duration>=2300 && l.duration<=2700).length;
+      if(long40 >= 3){
+        return { title:"7) Today coach", pill:"피로도 관리", text:`오늘 벌써 **40분 블록 ${long40}개**를 달성했어요(누적 ${totalMin}분). 뇌 피로도가 높을 시점이니, 다음은 **20분 블록**으로 예습/정리만 하는 건 어떨까요?` };
+      }
+
+      return { title:"7) Today coach", pill:"누적 기반", text:`오늘 누적 **${totalMin}분** 집중했어요. 흐름 유지하려면 다음 휴식은 RR<0.2로 짧게 가져가보세요.` };
+    }
+
+    // ---- Insight #8: extended blocks peak time => recommend deep 40m
+    function insightExtendPeak(logs){
+      const ext = logs.filter(l=>l.isExtended);
+      if(ext.length<5){
+        return { title:"8) Extend peak time", pill:"연장 블록", text:"연장 블록 데이터가 더 쌓이면, “연장 블록을 가장 많이 쓰는 시간대”를 피크로 추천할게요." };
+      }
+      const hourCount = Array(24).fill(0);
+      ext.forEach(l=> hourCount[l.start.getHours()] += 1);
+      const maxVal = Math.max(...hourCount);
+      const peak = hourCount.indexOf(maxVal);
+      const end = (peak+2)%24;
+      return {
+        title:"8) Extend peak time",
+        pill:"Hard task 추천",
+        text:`과거 기록에서 연장 블록이 가장 많이 발생하는 시간대는 **${String(peak).padStart(2,'0')}:00~${String(end).padStart(2,'0')}:00**예요.  
+지금 이 시간엔 가장 어려운 과목으로 **40분 Deep 블록**을 추천해요.`
+      };
+    }
+
+    window.runAnalysis = async function(){
+      const logs = await fetchLogs(30);
+      const insights = [
+        insightConsistency(logs),
+        insightPeakTime(logs),
+        insightDropAfter3(logs),
+        insightBreakWindow(logs),
+        insightCategoryGap(logs),
+        insightFatigueShift(logs),
+        insightTodayCoach(logs),
+        insightExtendPeak(logs)
+      ];
+
+      const host = document.getElementById("insights");
+      host.innerHTML = insights.map(x=>cardHTML(x.title, x.pill, x.text)).join("");
+    }
+  </script>
+</body>
+</html>

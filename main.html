@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>BlockMode - Pro Focus Dashboard</title>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --accent: #000;
+      --color-20: #A3D6C3;
+      --color-30: #F8CF57;
+      --color-40: #E9B379;
+      --color-test: #fb923c;
+    }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      margin: 0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      color: var(--text);
+    }
+
+    /* [왼쪽] 사이드바 */
+    .sidebar {
+      width: 280px;
+      background: white;
+      border-right: 1px solid var(--border);
+      padding: 25px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      box-shadow: 2px 0 10px rgba(0,0,0,0.02);
+      z-index: 100;
+      overflow-y: auto;
+    }
+
+    .sidebar h2 { font-size: 18px; margin: 0; font-weight: 800; }
+
+    .mini-calendar {
+      font-size: 13px;
+      text-align: center;
+      background: #fcfcfc;
+      padding: 15px;
+      border-radius: 20px;
+      border: 1px solid #f1f5f9;
+    }
+
+    .cal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cal-btn {
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: #94a3b8;
+      font-weight: bold;
+      padding: 6px 10px;
+      border-radius: 10px;
+    }
+    .cal-btn:hover { background: #f1f5f9; }
+
+    .mini-calendar table { width: 100%; border-collapse: collapse; }
+    .mini-calendar th { font-size: 11px; color: #94a3b8; padding-bottom: 8px; }
+    .mini-calendar td {
+      padding: 8px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: 0.2s;
+      position: relative;
+      font-weight: 600;
+      color: #334155;
+    }
+    .mini-calendar td.today { background: #1e293b; color: white; }
+    .mini-calendar td.selected { outline: 2px solid #1e293b; }
+    .mini-calendar td:hover:not(:empty) { background: #e2e8f0; }
+
+    .report-box {
+      background: #f8fafc;
+      padding: 15px;
+      border-radius: 15px;
+      border: 1px solid var(--border);
+    }
+    .report-title { font-size: 11px; color: #64748b; font-weight: 700; margin-bottom: 5px; }
+    .report-value { font-size: 18px; font-weight: 800; }
+
+    .logout-btn {
+      padding: 10px 16px;
+      background-color: #f44336;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 800;
+      transition: background 0.2s;
+    }
+    .logout-btn:hover { background-color: #d32f2f; }
+
+    /* [오른쪽] 메인 컨텐츠 */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      overflow-y: auto;
+      align-items: center;
+      gap: 20px;
+    }
+
+    /* 타이머 섹션 */
+    .top-section {
+      background: white;
+      padding: 25px;
+      border-radius: 40px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+      text-align: center;
+      width: 420px;
+      border: 1px solid var(--border);
+    }
+
+    .timer-machine-head {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: -15px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .btn-machine {
+      width: 55px;
+      height: 26px;
+      border-radius: 10px 10px 0 0;
+      border: none;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 900;
+      color: white;
+      opacity: 0.9;
+      transition: transform .12s, opacity .12s, outline .12s;
+    }
+    .btn-machine:hover { opacity: 1; transform: translateY(-1px); }
+    .btn-machine.active { outline: 3px solid rgba(0,0,0,0.12); opacity: 1; }
+
+    .timer-display-case {
+      background: #1a1a1a;
+      padding: 35px 10px;
+      border-radius: 25px;
+      border: 8px solid #333;
+      position: relative;
+      margin-bottom: 15px;
+    }
+    .timer-display {
+      font-family: 'Courier New', monospace;
+      font-size: 75px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: 1px;
+    }
+    .status-dot {
+      position: absolute;
+      top: 20px;
+      right: 25px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--color-20);
+      transition: 0.3s;
+    }
+
+    .cat-row-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      margin-bottom: 15px;
+      width: 100%;
+      border-top: 1px solid #eee;
+      border-bottom: 1px solid #eee;
+    }
+
+    .category-group {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+      flex: 1;
+      scrollbar-width: none;
+      padding: 4px 6px;
+      border-radius: 12px;
+    }
+    .category-group::-webkit-scrollbar { display: none; }
+
+    .cat-chip {
+      padding: 6px 12px;
+      border-radius: 15px;
+      border: 1px solid var(--border);
+      background: white;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+      transition: transform .12s, background .12s, border-color .12s, color .12s;
+    }
+    .cat-chip:hover { transform: translateY(-1px); }
+    .cat-chip.active { color: black; border-color: black; }
+
+    .delete-btn {
+      display: none;
+      background: #ef4444;
+      color: white;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      line-height: 18px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: 900;
+    }
+
+    .edit-mode .cat-chip { border: 1px dashed #ef4444; animation: wiggle 0.3s infinite; }
+    .edit-mode .cat-chip .delete-btn { display: inline-flex; align-items: center; justify-content: center; }
+
+    @keyframes wiggle {
+      0% { transform: rotate(1deg); }
+      50% { transform: rotate(-1deg); }
+      100% { transform: rotate(1deg); }
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      color: #94a3b8;
+      padding: 6px 10px;
+      border-radius: 10px;
+      transition: background .12s;
+    }
+    .icon-btn:hover { background: #f1f5f9; }
+
+    #catInputArea {
+      display: none;
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 15px;
+      margin-bottom: 15px;
+      border: 1px solid var(--border);
+      text-align: left;
+    }
+
+    .btn-action {
+      background: #000;
+      color: #fff;
+      border: none;
+      border-radius: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      width: 100%;
+      padding: 15px 0;
+      font-size: 18px;
+      margin-top: 10px;
+    }
+
+    /* Planner */
+    .planner-container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 1000px;
+    }
+
+    .planner {
+      background: white;
+      border-radius: 20px;
+      width: 100%;
+      max-width: 1000px;
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      display: flex;
+      flex-direction: column;
+      min-height: 420px;
+      overflow: hidden;
+    }
+
+    .planner-header { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); }
+    .header-cell { padding: 15px; text-align: center; font-weight: 900; font-size: 12px; color: #64748b; }
+
+    .planner-body {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      min-height: 380px;
+    }
+
+    .day-col {
+      border-right: 1px solid var(--border);
+      position: relative;
+      height: 1500px;
+      background-image: linear-gradient(#f8fafc 1px, transparent 1px);
+      background-size: 100% 30px;
+      transition: background 0.3s;
+    }
+    .day-col:last-child { border-right: none; }
+    .day-col.highlight { background-color: #f0fdf4; }
+
+    .block-box {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      border-radius: 6px;
+      padding: 6px;
+      font-size: 11px;
+      font-weight: 900;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: rgba(0,0,0,0.75);
+    }
+
+    /* 연장 블록 전용 스타일 */
+    .block-box.extended {
+      background-image: linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.2) 25%,
+        transparent 25%,
+        transparent 50%,
+        rgba(255, 255, 255, 0.2) 50%,
+        rgba(255, 255, 255, 0.2) 75%,
+        transparent 75%,
+        transparent
+      );
+      background-size: 20px 20px;
+    }
+
+    /* View toggle */
+    .hidden-view { display: none !important; }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 9999;
+    }
+    .modal-content {
+      background: white; padding: 25px; border-radius: 15px; text-align: center;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      width: 90%; max-width: 400px;
+    }
+    .modal-btns { display: flex; gap: 10px; margin-top: 20px; }
+    .modal-btns button { flex: 1; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: 900; }
+    .btn-yes { background: #4caf50; color: white; }
+    .btn-no { background: #ff9800; color: white; }
+  </style>
+</head>
+
+<body>
+  <!-- LEFT: Sidebar -->
+  <div class="sidebar">
+    <h2>Analytics</h2>
+
+    <div class="mini-calendar">
+      <div class="cal-header">
+        <button class="cal-btn" onclick="changeMonth(-1)">❮</button>
+        <b id="calMonth">2026.02</b>
+        <button class="cal-btn" onclick="changeMonth(1)">❯</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>S</th><th>M</th><th>T</th><th>W</th><th>T</th><th>F</th><th>S</th></tr>
+        </thead>
+        <tbody id="calendarBody"></tbody>
+      </table>
+    </div>
+
+    <div class="report-box">
+      <div class="report-title">📊 Total Focus</div>
+      <div class="report-value" id="monthlyTotal">0 Minutes</div>
+    </div>
+
+    <div class="report-box">
+      <div class="report-title">🚀 Weekly Peak Time</div>
+      <div class="report-value" id="peakTimeDisplay">분석 데이터 없음</div>
+      <p id="peakTimeDetail" style="font-size: 11px; color: #94a3b8; margin-top: 5px;">최근 14일간의 몰입 기록 기준</p>
+      <button onclick="updateGlobalReport()"
+        style="width: 100%; margin-top: 10px; font-size: 11px; cursor: pointer; border-radius: 8px; border: 1px solid #e2e8f0; background: white; padding: 10px; font-weight: 900;">
+        새로고침
+      </button>
+    </div>
+
+    <button
+      onclick="window.location.href='analysis.html'"
+      style="
+        width:100%;
+        margin-top:6px;
+        font-size:11px;
+        cursor:pointer;
+        border-radius:8px;
+        border:1px solid #e2e8f0;
+        background:white;
+        font-weight:800;
+      ">
+      상세 분석 보기 →
+    </button>
+
+    <button
+      onclick="window.location.href='analysis.html'"
+      style="
+        padding: 10px 16px;
+        background: #111827;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        font-weight: 800;
+      ">
+      🧠 AI Analysis
+    </button>
+
+    <button onclick="handleLogout()" class="logout-btn">로그아웃</button>
+  </div>
+
+  <!-- RIGHT: Main -->
+  <div class="main-content">
+    <div class="top-section">
+      <div class="timer-machine-head">
+        <button class="btn-machine" style="background:var(--color-20)" onclick="selectBlock(this,1200,'var(--color-20)')">20m</button>
+        <button class="btn-machine" style="background:var(--color-30)" onclick="selectBlock(this,1800,'var(--color-30)')">30m</button>
+        <button class="btn-machine" style="background:var(--color-40)" onclick="selectBlock(this,2400,'var(--color-40)')">40m</button>
+        <button class="btn-machine" style="background:var(--color-test)" onclick="selectBlock(this,60,'var(--color-test)')">Test</button>
+      </div>
+
+      <div class="timer-display-case">
+        <div class="status-dot" id="statusDot"></div>
+        <div class="timer-display" id="timer">20:00</div>
+      </div>
+
+      <div class="cat-row-container">
+        <button class="icon-btn" onclick="toggleInputArea()">➕</button>
+        <div id="categoryContainer" class="category-group"></div>
+        <button class="icon-btn" id="trashToggleBtn" onclick="toggleEditMode()">🗑️</button>
+      </div>
+
+      <div id="catInputArea">
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="newCatName" placeholder="과목명"
+            style="flex:1; padding:10px 12px; border-radius:10px; border:1px solid #ddd; font-weight:700;">
+          <button onclick="addCategory()"
+            style="background:#000; color:#fff; border:none; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:900;">
+            추가
+          </button>
+        </div>
+      </div>
+
+      <button class="btn-action" id="startBtn" onclick="runBlock()">START FOCUS</button>
+
+      <div id="activeButtons" style="display:none;">
+        <button class="btn-action" id="pauseBtn" onclick="togglePause()" style="background:#64748b;">PAUSE</button>
+        <button class="btn-action" id="stopBtn" onclick="forceStop()" style="background:#ef4444;">STOP</button>
+      </div>
+    </div>
+    <div id="sessionCountdownBadge"
+    style="display:none; align-self:flex-end; margin-right:6px; margin-top:-8px;
+           background:#111827; color:#fff; padding:8px 10px; border-radius:12px;
+           font-size:11px; font-weight:900; opacity:.9;">
+ 세션 종료까지 5:00
+</div>
+
+    <div class="planner-container">
+      <div style="width: 100%; display: flex; justify-content: flex-end;">
+        <div style="background: #e2e8f0; padding: 4px; border-radius: 12px; display: flex; gap: 4px;">
+          <button id="btnPile" onclick="switchView('pile')"
+            style="border:none; padding: 8px 16px; border-radius: 8px; cursor:pointer; font-weight:900; background:transparent; color:#64748b;">
+            Pile View
+          </button>
+          <button id="btnSession" onclick="switchView('session')"
+            style="border:none; padding: 8px 16px; border-radius: 8px; cursor:pointer; font-weight:900; background:white; color:black;">
+            Session View
+          </button>
+        </div>
+      </div>
+
+      <div class="planner layer-pile hidden-view" id="pile-view-container">
+        <h3 style="padding: 15px; margin: 0; font-size: 14px; border-bottom: 1px solid var(--border);">📦 The Pile</h3>
+        <div class="planner-header">
+          <div class="header-cell">Mon</div><div class="header-cell">Tue</div><div class="header-cell">Wed</div>
+          <div class="header-cell">Thu</div><div class="header-cell">Fri</div><div class="header-cell">Sat</div><div class="header-cell">Sun</div>
+        </div>
+        <div class="planner-body" id="pileBody" style="min-height: 200px; height: auto; overflow: visible;">
+          <div class="day-col" id="pile-0"></div><div class="day-col" id="pile-1"></div><div class="day-col" id="pile-2"></div>
+          <div class="day-col" id="pile-3"></div><div class="day-col" id="pile-4"></div><div class="day-col" id="pile-5"></div><div class="day-col" id="pile-6"></div>
+        </div>
+      </div>
+
+      <div class="planner layer-sessions" id="session-view-container">
+        <h3 style="padding: 15px; margin: 0; font-size: 14px; border-bottom: 1px solid var(--border);">🕒 Focus Sessions</h3>
+        <div class="planner-header">
+        <div class="header-cell">Mon</div><div class="header-cell">Tue</div><div class="header-cell">Wed</div>
+        <div class="header-cell">Thu</div><div class="header-cell">Fri</div><div class="header-cell">Sat</div><div class="header-cell">Sun</div>
+        </div>
+        <div class="planner-body" id="sessionBody">
+          <div class="day-col" id="day-0"></div><div class="day-col" id="day-1"></div><div class="day-col" id="day-2"></div>
+          <div class="day-col" id="day-3"></div><div class="day-col" id="day-4"></div><div class="day-col" id="day-5"></div><div class="day-col" id="day-6"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="planCheckModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content">
+      <h3>🎉 집중 시간이 끝났습니다!</h3>
+      <p>계획했던 할 일을 모두 완수하셨나요?</p>
+      <div class="modal-btns">
+        <button onclick="handlePlanResponse(true)" class="btn-yes">예, 완료했어요!</button>
+        <button onclick="handlePlanResponse(false)" class="btn-no">아니오, 더 필요해요 (연장)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST HOST -->
+  <div id="toastHost" style="position:fixed; right:18px; bottom:18px; display:flex; flex-direction:column; gap:10px; z-index:100000;"></div>
+
+  <!-- RATE MODAL -->
+  <div id="rateModal" class="modal-overlay" style="display:none;">
+    <div class="modal-content">
+      <h3>🧠 이번 블록 몰입도는 어땠나요?</h3>
+      <p style="margin:8px 0 16px; color:#64748b; font-size:12px;">1(별로) ~ 5(최고)</p>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button class="btn-no" onclick="submitRating(1)">1</button>
+        <button class="btn-no" onclick="submitRating(2)">2</button>
+        <button class="btn-no" onclick="submitRating(3)">3</button>
+        <button class="btn-yes" onclick="submitRating(4)">4</button>
+        <button class="btn-yes" onclick="submitRating(5)">5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ UI + TIMER + CALENDAR (NO FIREBASE) ============ -->
+  <script>
+    // -----------------------------
+    // 0) GLOBAL STATE
+    // -----------------------------
+    window.blockHistory = [];
+    window.pileTops = [10, 10, 10, 10, 10, 10, 10];
+    window.lastTopPos = [20, 20, 20, 20, 20, 20, 20];
+    // Session View: day별 세션 그룹 배치용
+window.sessionGroupsByDay = {};        // { [day]: { [sessionId]: groupObj } }
+window.sessionGroupOrderTop = [20,20,20,20,20,20,20]; // 세션 그룹이 쌓이는 top
+    // ✅ Single source of truth: minutes -> color
+window.BLOCK_COLOR_MAP = {
+  20: '#87B062',
+  30: '#F2C94C',
+  40: '#EB5757'
+};
+
+// ✅ helper: get current block color from currentBlockSeconds
+window.getCurrentBlockColor = function () {
+  const minutes = Math.round((window.currentBlockSeconds || 1200) / 60);
+  if (minutes === 20) return window.getColorVar('--color-20') || '#87B062';
+  if (minutes === 30) return window.getColorVar('--color-30') || '#F2C94C';
+  if (minutes === 40) return window.getColorVar('--color-40') || '#EB5757';
+
+  return window.BLOCK_COLOR_MAP[minutes] || '#999';
+};
+
+// ✅ helper: apply color to dot + store currentBlockColor
+window.getCssVarValue = function(varString){
+  // var(--color-xx) -> 실제 hex/rgb 값으로 변환
+  if (typeof varString !== 'string') return '';
+  const m = varString.match(/var\((--[^)]+)\)/);
+  if (!m) return '';
+  return getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim();
+};
+
+window.applyBlockColorUI = function () {
+  // ✅ 1) selectBlock에서 저장한 currentBlockColor(var(--color-xx))가 있으면 그걸 최우선
+  let c = window.currentBlockColor;
+
+  // var(--color-xx)면 실제값도 얻어두기 (draw에도 써먹음)
+  const resolved = window.getCssVarValue(c);
+  const dot = document.getElementById('statusDot');
+
+  if (dot) dot.style.background = c || resolved || 'var(--color-20)';
+  window.currentBlockColorResolved = resolved || '';
+};
+    window.currentBlockSeconds = 1200;            // default 20m
+    
+
+    window.selectedCategory = 'Math';             // default category
+    window.timerRunning = false;
+    window.timerPaused = false;
+    window.timerInterval = null;
+    window.blockStartTime = null;
+    window.remainingSec = window.currentBlockSeconds;
+    window.isExtending = false;
+
+    // Session / RR globals
+    window.currentSessionId = null;
+    window.currentBreakSeconds = 0;
+    window.currentRR = 0;
+    window.blockSessionId = null;
+
+    function newSessionId() {
+      return `sess_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+    }
+    window.newSessionId = newSessionId;
+    window.applyBlockColorUI();
+
+    // -----------------------------
+    // 1) VIEW TOGGLE
+    // -----------------------------
+    window.switchView = function(mode) {
+      const pileWrap = document.getElementById('pile-view-container');
+      const sessionWrap = document.getElementById('session-view-container');
+      const btnPile = document.getElementById('btnPile');
+      const btnSession = document.getElementById('btnSession');
+
+      if (mode === 'pile') {
+        pileWrap.classList.remove('hidden-view');
+        sessionWrap.classList.add('hidden-view');
+        btnPile.style.background = "white"; btnPile.style.color = "black";
+        btnSession.style.background = "transparent"; btnSession.style.color = "#64748b";
+      } else {
+        pileWrap.classList.add('hidden-view');
+        sessionWrap.classList.remove('hidden-view');
+        btnPile.style.background = "transparent"; btnPile.style.color = "#64748b";
+        btnSession.style.background = "white"; btnSession.style.color = "black";
+      }
+    };
+
+    // -----------------------------
+    // 2) DRAWING / CLEAR
+    // -----------------------------
+    window.clearPlanner = function() {
+      for (let d = 0; d < 7; d++) {
+        const pileCol = document.getElementById(`pile-${d}`);
+        const sessCol = document.getElementById(`day-${d}`);
+        if (pileCol) pileCol.innerHTML = '';
+        if (sessCol) sessCol.innerHTML = '';
+      }
+      window.pileTops = [10, 10, 10, 10, 10, 10, 10];
+      window.lastTopPos = [20, 20, 20, 20, 20, 20, 20];
+      window.blockHistory = [];
+      window.sessionGroupsByDay = {};
+window.sessionGroupOrderTop = [20,20,20,20,20,20,20];
+    };
+
+  
+      function cssVar(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function resolveBlockColor(isFailed, plannedDurationSec) {
+  if (isFailed) return '#94a3b8'; // 혹시 남길 경우 대비 (지금은 실패블록 안 남김)
+
+  if (plannedDurationSec === 1200) return cssVar('--color-20') || '#A3D6C3';
+  if (plannedDurationSec === 1800) return cssVar('--color-30') || '#F8CF57';
+  if (plannedDurationSec === 2400) return cssVar('--color-40') || '#E9B379';
+  if (plannedDurationSec === 60)   return cssVar('--color-test') || '#fb923c';
+
+  // fallback
+  return cssVar('--color-20') || '#A3D6C3';
+}
+    
+
+function drawVisualBlock(sTime, isFailed, actualSec, catName, isExtended, plannedDuration, sessionId) {
+  // ✅ day는 반드시 이 함수 안에서만 쓰기
+  const day = (sTime.getDay() +6 ) %7; // 0~6 (Sun~Sat)
+  
+  const actualMin = actualSec / 60;
+  const blockColor = resolveBlockColor(isFailed, plannedDuration);
+  if (isFailed) return;
+ 
+
+  // ---------- A) PILE VIEW ----------
+  const pileCol = document.getElementById(`pile-${day}`);
+  if (pileCol) {
+    const pb = document.createElement('div');
+    pb.className = 'block-box';
+
+    const height = Math.max(20, actualSec / 60 * 4);
+    const top = window.pileTops[day];
+
+    pb.innerHTML = `<span style="font-size:10px; color:rgba(0,0,0,0.72); font-weight:900;">${catName || ''}</span>`;
+    pb.style.cssText =
+      `position:absolute; left:4px; right:4px;
+       height:${height}px; background-color:${blockColor};
+       top:${top}px; display:flex; align-items:center; justify-content:center;
+       border-radius:8px;`;
+
+    pileCol.appendChild(pb);
+
+    const GAP = 15;
+    window.pileTops[day] += height + GAP;
+  }
+
+  // ---------- B) SESSION VIEW ----------
+  const sessionCol = document.getElementById(`day-${day}`);
+  if (!sessionCol) return;
+
+  // 세션 키 만들기: sessionId 없으면 "날짜+시간" 기반 fallback
+  const sid = sessionId || `local_${day}_${sTime.toISOString().slice(0,16)}`;
+
+  if (!window.sessionGroupsByDay[day]) window.sessionGroupsByDay[day] = {};
+
+  // 1) 세션 그룹이 없으면 새로 만든다 (라벨 1번만)
+  if (!window.sessionGroupsByDay[day][sid]) {
+    const groupWrap = document.createElement('div');
+    groupWrap.className = 'session-group';
+    groupWrap.dataset.sid = sid;
+
+    const groupTop = window.sessionGroupOrderTop[day];
+
+    // 라벨
+    const label = document.createElement('div');
+    label.className = 'session-label';
+    label.style.cssText = `
+      position:absolute;
+      left:0; right:0;
+      top:${groupTop}px;
+      font-size:10px;
+      color:#64748b;
+      font-weight:900;
+      text-align:center;
+    `;
+    label.innerText = `--:-- – --:--`;
+
+    // 블록들이 들어갈 래퍼 (세션 내부 스택)
+    const blocksWrap = document.createElement('div');
+    blocksWrap.className = 'session-blocks';
+    blocksWrap.style.cssText = `
+      position:absolute;
+      left:0; right:0;
+      top:${groupTop + 18}px;
+    `;
+
+    sessionCol.appendChild(label);
+    sessionCol.appendChild(blocksWrap);
+
+    window.sessionGroupsByDay[day][sid] = {
+      labelEl: label,
+      blocksWrapEl: blocksWrap,
+      start: sTime,
+      end: new Date(sTime.getTime() + actualSec * 1000),
+      innerTop: 0,
+      baseTop: groupTop
+    };
+
+    // 다음 세션 그룹 시작 위치(세션 사이 간격만 크게)
+    window.sessionGroupOrderTop[day] = groupTop + 18 + 12; // 일단 최소 공간 확보 (블록 추가될 때 아래에서 확장)
+  }
+
+  const g = window.sessionGroupsByDay[day][sid];
+
+  // 2) 세션 start/end 업데이트 (라벨 시간 합치기용)
+  const endTime = new Date(sTime.getTime() + actualSec * 1000);
+  if (sTime < g.start) g.start = sTime;
+  if (endTime > g.end) g.end = endTime;
+
+  const timeStr =
+    `${String(g.start.getHours()).padStart(2,'0')}:${String(g.start.getMinutes()).padStart(2,'0')} – ` +
+    `${String(g.end.getHours()).padStart(2,'0')}:${String(g.end.getMinutes()).padStart(2,'0')}`;
+  g.labelEl.innerText = timeStr;
+
+  // 3) 세션 내부에 블록을 "붙여서" 쌓기 (연장은 GAP 0)
+  const sb = document.createElement('div');
+  sb.className = 'block-box' + (isExtended ? ' extended' : '');
+  const h = Math.max(actualMin * 2.5, 30);
+
+  const innerGap = isExtended ? 0 : 10;
+  
+
+  sb.style.cssText = `
+    position:absolute;
+    left:4px; right:4px;
+    top:${g.innerTop}px;
+    height:${h}px;
+    background-color:${blockColor};
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:10px;
+  `;
+  sb.innerHTML = `<span style="font-size:11px; font-weight:900; color:rgba(0,0,0,0.72);">${catName || 'Focus'}</span>`;
+  g.blocksWrapEl.appendChild(sb);
+
+  g.innerTop += h + innerGap;
+
+  // 4) 세션 그룹이 차지하는 높이만큼 "다음 세션 시작 top" 밀어주기
+  // (이미 다음 세션 top을 잡아놨지만, 블록이 커지면 그만큼 더 내려가야 겹치지 않음)
+  const desiredNextTop = g.baseTop + 18 + g.innerTop + 18; // 세션 끝 여백
+  if (window.sessionGroupOrderTop[day] < desiredNextTop) {
+    window.sessionGroupOrderTop[day] = desiredNextTop;
+  }
+}
+
+// ✅ drawBlock은 반드시 drawVisualBlock “밖”에서 정의 (이게 핵심)
+window.drawBlock = function(sTime, isFailed, actualSec, catName, isExtended, plannedDuration, sessionId) {
+  window.blockHistory.push({ sTime, isFailed, actualSec, catName, isExtended, plannedDuration, sessionId: sessionId || null });
+  drawVisualBlock(sTime, isFailed, actualSec, catName, isExtended, plannedDuration, sessionId || null);
+};
+
+    // -----------------------------
+    // 3) SELECT BLOCK / CATEGORY
+    // -----------------------------
+    window.selectBlock = function(element, value, color) {
+  if (element && element.parentElement) {
+    const siblings = element.parentElement.querySelectorAll('button, .cat-chip');
+    siblings.forEach(el => el.classList.remove('active'));
+  }
+  if (element && element.classList) element.classList.add('active');
+
+  if (typeof value === 'number') {
+    window.currentBlockSeconds = value;
+    window.remainingSec = value;
+
+    // ✅ color가 들어온 경우만 업데이트
+    if (typeof color === 'string' && color.trim() !== '') {
+      window.currentBlockColor = color;
+      window.baseDotColor = color;
+      const dot = document.getElementById('statusDot');
+if (dot) dot.style.background = color;
+    }
+
+    const mins = Math.floor(value / 60);
+    const timerEl = document.getElementById('timer');
+    if (timerEl) timerEl.innerText = `${String(mins).padStart(2,'0')}:00`;
+
+    // ✅ dot은 "선택한 블록 색"으로 (타이머 돌고있을 땐 건드리지 않음)
+    const dot = document.getElementById('statusDot');
+    if (!window.timerRunning) window.applyBlockColorUI();
+
+  } else {
+    window.selectedCategory = value;
+  }
+};
+
+    // -----------------------------
+    // 4) CATEGORY MANAGEMENT
+    // -----------------------------
+    window.toggleInputArea = function() {
+      const area = document.getElementById('catInputArea');
+      area.style.display = (area.style.display === 'none' || area.style.display === '') ? 'block' : 'none';
+    };
+
+    window.toggleEditMode = function() {
+      const container = document.getElementById('categoryContainer');
+      const trashBtn = document.getElementById('trashToggleBtn');
+
+      container.classList.toggle('edit-mode');
+
+      if (container.classList.contains('edit-mode')) {
+        container.style.background = "#fff1f2";
+        trashBtn.style.color = "#ef4444";
+        trashBtn.innerText = "✅";
+      } else {
+        container.style.background = "transparent";
+        trashBtn.style.color = "#94a3b8";
+        trashBtn.innerText = "🗑️";
+      }
+    };
+
+    function createCategoryChip(name) {
+      const container = document.getElementById('categoryContainer');
+      const chip = document.createElement('div');
+      chip.className = 'cat-chip';
+      chip.innerHTML = `
+        <span>${name}</span>
+        <span class="delete-btn" title="삭제" onclick="event.stopPropagation(); this.parentElement.remove();">×</span>
+      `;
+      chip.onclick = () => window.selectBlock(chip, name);
+      container.appendChild(chip);
+      return chip;
+    }
+
+    window.addCategory = function() {
+      const input = document.getElementById('newCatName');
+      const name = input.value.trim();
+      if (!name) return;
+
+      createCategoryChip(name);
+      input.value = '';
+      window.toggleInputArea();
+    };
+
+    window.renderCategories = function() {
+      const container = document.getElementById('categoryContainer');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const defaults = ['Math', 'English', 'Science', 'Coding'];
+      const chips = defaults.map(cat => createCategoryChip(cat));
+
+      if (chips[0]) {
+        window.selectBlock(chips[0], defaults[0]);
+      }
+    };
+
+    // -----------------------------
+    // 5) TIMER LOGIC
+    // -----------------------------
+    function formatMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    }
+
+    function showActiveButtons(isRunning) {
+      const startBtn = document.getElementById('startBtn');
+      const activeBtns = document.getElementById('activeButtons');
+      if (!startBtn || !activeBtns) return;
+
+      if (isRunning) {
+        startBtn.style.display = 'none';
+        activeBtns.style.display = 'block';
+      } else {
+        startBtn.style.display = 'block';
+        activeBtns.style.display = 'none';
+      }
+    }
+
+    
+      // --- when starting a new block ---
+      window.runBlock = function() {
+      let breakSeconds = 0;
+      let RR = 0;
+
+      if (window.lastBlockEndAt && window.lastBlockStudySec) {
+        breakSeconds = Math.max(0, Math.floor((Date.now() - window.lastBlockEndAt) / 1000));
+        RR = breakSeconds / window.lastBlockStudySec;
+      }
+
+      // Session rule: if RR > 0.5 => new session
+      if (!window.currentSessionId || RR > 0.5) {
+        window.currentSessionId = newSessionId();
+      }
+      window.blockSessionId = window.currentSessionId; // ✅ 이번 "블록"의 sessionId 확정
+
+      // Helpful “recommended RR” nudges
+      if (window.lastBlockStudySec) {
+        const rr2 = breakSeconds / window.lastBlockStudySec;
+        if (rr2 > 0.2 && rr2 <= 0.5) {
+          window.showToast(`휴식이 조금 길어졌어요(RR=${rr2.toFixed(2)}). RR<0.2면 다음 블록 몰입 점수가 더 잘 나와요.`, "warn", 4200);
+        }
+      }
+
+      // expose for saving
+      window.currentBreakSeconds = breakSeconds;
+      window.currentRR = RR;
+
+      window.timerRunning = true;
+      window.setBlockButtonsDisabled(true);
+      window.timerPaused = false;
+      window.blockStartTime = new Date();
+      // runBlock 시작할 때, 연장 플로우이면 true 유지
+if (window.isExtending !== true) window.isExtending = false;
+
+      if (typeof window.remainingSec !== 'number' || window.remainingSec <= 0) {
+        window.remainingSec = window.currentBlockSeconds;
+      }
+
+      showActiveButtons(true);
+      document.getElementById('pauseBtn').innerText = 'PAUSE';
+
+      window.applyBlockColorUI();
+      window.timerInterval = setInterval(() => {
+        if (window.timerPaused) return;
+
+        window.remainingSec -= 1;
+        document.getElementById('timer').innerText = formatMMSS(Math.max(window.remainingSec, 0));
+
+        if (window.remainingSec <= 0) {
+          clearInterval(window.timerInterval);
+          window.timerInterval = null;
+          window.timerRunning = false;
+          window.setBlockButtonsDisabled(false);
+          window.lastBlockEndAt = Date.now();
+window.lastBlockStudySec = window.currentBlockSeconds;
+         
+          document.getElementById('planCheckModal').style.display = 'flex';
+        }
+      }, 1000);
+    };
+
+    window.togglePause = function() {
+      if (!window.timerRunning) return;
+      window.timerPaused = !window.timerPaused;
+      document.getElementById('pauseBtn').innerText = window.timerPaused ? 'RESUME' : 'PAUSE';
+
+     
+    };
+
+    window.forceStop = function forceStop() {
+      if (!confirm("이 버튼을 누르면 현재 세션이 종료되고 블록이 생성되지 않습니다. 정말 중단할까요?")) return;
+      if (!window.timerRunning && !window.timerInterval) return;
+
+      clearInterval(window.timerInterval);
+      window.timerInterval = null;
+
+      const now = new Date();
+      const actualSec = window.blockStartTime ? Math.max(1, Math.floor((now - window.blockStartTime) / 1000)) : 1;
+
+     // ✅ 실패 블록은 기록/저장/그리기 없이 종료만 처리
+window.lastBlockEndAt = Date.now();
+window.lastBlockStudySec = actualSec;
+
+      window.timerRunning = false;
+      window.setBlockButtonsDisabled(false);
+      window.timerPaused = false;
+      window.remainingSec = window.currentBlockSeconds;
+      document.getElementById('timer').innerText = formatMMSS(window.currentBlockSeconds);
+      showActiveButtons(false);
+
+      window.applyBlockColorUI();
+    };
+
+    window.handlePlanResponse = function(isDone) {
+      document.getElementById('planCheckModal').style.display = 'none';
+
+      if (isDone) {
+        window.openRateModal({
+          sTime: window.blockStartTime || new Date(),
+          isFailed: false,
+          actualSec: window.currentBlockSeconds,
+          catName: window.selectedCategory || "Focus",
+          isExtended: window.isExtending,
+          plannedDuration: window.currentBlockSeconds,
+          endedBy: "timer",
+          sessionId: window.blockSessionId || window.currentSessionId || null
+          
+        });
+
+        window.timerRunning = false;
+        window.setBlockButtonsDisabled(false);
+        window.timerPaused = false;
+        window.remainingSec = window.currentBlockSeconds;
+        document.getElementById('timer').innerText = formatMMSS(window.currentBlockSeconds);
+        showActiveButtons(false);
+
+        window.applyBlockColorUI();
+
+      } else {
+        window.isExtending = true;
+        window.blockStartTime = new Date();
+        window.remainingSec = window.currentBlockSeconds;
+
+        window.timerRunning = false;
+        window.runBlock();
+      }
+    };
+
+    // -----------------------------
+    // 6) MINI CALENDAR
+    // -----------------------------
+    let calCursor = new Date();
+    let selectedDate = new Date();
+    selectedDate.setHours(0,0,0,0);
+
+    function initMiniCalendar() {
+      calCursor = new Date();
+      renderCalendar(calCursor);
+    }
+
+    window.changeMonth = function(delta) {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + delta, 1);
+      renderCalendar(calCursor);
+    };
+
+    function renderCalendar(dateObj) {
+      const year = dateObj.getFullYear();
+      const month = dateObj.getMonth();
+
+      const label = document.getElementById('calMonth');
+      label.textContent = `${year}.${String(month + 1).padStart(2,'0')}`;
+
+      const tbody = document.getElementById('calendarBody');
+      tbody.innerHTML = '';
+
+      const firstDay = new Date(year, month, 1);
+      const startWeekday = firstDay.getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+      let dayNum = 1;
+      for (let r = 0; r < 6; r++) {
+        const tr = document.createElement('tr');
+        for (let c = 0; c < 7; c++) {
+          const td = document.createElement('td');
+
+          const cellIndex = r * 7 + c;
+          if (cellIndex >= startWeekday && dayNum <= daysInMonth) {
+            td.textContent = String(dayNum);
+
+            const cellDate = new Date(year, month, dayNum);
+            cellDate.setHours(0,0,0,0);
+
+            const today = new Date(); today.setHours(0,0,0,0);
+            if (cellDate.getTime() === today.getTime()) td.classList.add('today');
+
+            if (cellDate.getTime() === selectedDate.getTime()) td.classList.add('selected');
+
+            td.onclick = () => {
+              selectedDate = cellDate;
+              renderCalendar(calCursor);
+
+              if (typeof window.loadWeekData === 'function') {
+                window.loadWeekData(new Date(selectedDate));
+              }
+            };
+
+            dayNum++;
+          } else {
+            td.textContent = '';
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+    }
+
+    // -----------------------------
+    // TOAST
+    // -----------------------------
+    window.showToast = function(message, type = "info", ms = 4200) {
+      const host = document.getElementById("toastHost");
+      if (!host) return;
+
+      const el = document.createElement("div");
+      const bg = type === "danger" ? "#ef4444" : type === "warn" ? "#f59e0b" : type === "success" ? "#22c55e" : "#111827";
+      el.style.cssText = `
+        min-width: 280px; max-width: 380px;
+        background:${bg}; color:white;
+        padding:12px 14px; border-radius:14px;
+        box-shadow:0 8px 20px rgba(0,0,0,.18);
+        font-size:13px; font-weight:800; line-height:1.3;
+        transform:translateY(8px); opacity:0;
+        transition:all .18s ease;
+      `;
+      el.innerText = message;
+      host.appendChild(el);
+
+      requestAnimationFrame(() => { el.style.opacity = "1"; el.style.transform = "translateY(0)"; });
+
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        setTimeout(() => el.remove(), 250);
+      }, ms);
+    };
+
+    // -----------------------------
+    // Break Watch (RR monitoring)
+    // -----------------------------
+    window.lastBlockEndAt = null;
+    window.lastBlockStudySec = null;
+    window.breakWatchTimer = null;
+
+    window.userOptimalBreak = { min: 12, max: 15 };
+    window.updateSessionCountdownBadge = function(remainingSec){
+  const el = document.getElementById('sessionCountdownBadge');
+  if (!el) return;
+
+  if (remainingSec == null || remainingSec <= 0 || window.timerRunning) {
+    el.style.display = 'none';
+    return;
+  }
+
+  const m = Math.floor(remainingSec / 60);
+  const s = remainingSec % 60;
+  el.textContent = `세션 종료까지 ${m}:${String(s).padStart(2,'0')}`;
+  el.style.display = 'block';
+};
+
+    window.startBreakWatch = function() {
+      if (window.breakWatchTimer) clearInterval(window.breakWatchTimer);
+
+      window.breakWatchTimer = setInterval(() => {
+        if (!window.lastBlockEndAt || !window.lastBlockStudySec) return;
+        if (window.timerRunning) return;
+
+        const now = Date.now();
+        const breakSec = Math.floor((now - window.lastBlockEndAt) / 1000);
+        const RR = breakSec / window.lastBlockStudySec;
+
+        if (RR >= 0.0 && RR < 0.5) {
+          const remainingSec = Math.max(0, Math.floor(window.lastBlockStudySec * 0.5 - breakSec));
+          window.updateSessionCountdownBadge(remainingSec);
+          const mm = Math.floor(remainingSec / 60);
+          const ss = remainingSec % 60;
+          window.showToast(`세션이 ${mm}분 ${ss}초 후 종료됩니다. 이어서 하려면 그 전에 블록을 시작하세요.`, "warn", 3500);
+        }
+
+        if (RR >= 0.5) {
+          if (window.currentSessionId) {
+            window.currentSessionId = null;
+            window.showToast("휴식이 길어져 세션이 종료되었습니다. 다음 블록은 새 세션으로 시작돼요.", "danger", 4200);
+          }
+          window.lastBlockEndAt = null;
+  window.lastBlockStudySec = null;
+  window.updateSessionCountdownBadge(null);
+  return;
+        }
+
+        // Optimal break notification (minute-based)
+        const bm = Math.floor(breakSec / 60);
+        if (bm === window.userOptimalBreak.max - 1) {
+          window.showToast(
+            `${"00"}님은 ${window.userOptimalBreak.min}~${window.userOptimalBreak.max}분 사이로 쉴 때 다음 블록 몰입도가 가장 높아요. 지금 ${bm}분째 쉬고 있어요. 흐름이 깨지기 전에 다음 블록을 시작할까요?`,
+            "success",
+            5000
+          );
+        }
+        window.updateSessionCountdownBadge(null);
+      }, 5000);
+    };
+
+    // -----------------------------
+    // Rating modal flow
+    // -----------------------------
+    window.pendingSavePayload = null;
+
+window.openRateModal = function(payload) {
+  window.pendingSavePayload = payload;
+  const modal = document.getElementById("rateModal");
+  if (modal) modal.style.display = "flex";
+};
+
+window.handleBlock = async function(p, rating) {
+  // ✅ 실패 블록은 캘린더/플래너에 남기지 않고 저장도 안 함
+  if (p.isFailed) {
+    window.lastBlockEndAt = Date.now();
+    window.lastBlockStudySec = p.actualSec;
+    return;
+    
+  }
+
+  window.drawBlock(
+    p.sTime,
+    p.isFailed,
+    p.actualSec,
+    p.catName,
+    p.isExtended,
+    p.plannedDuration,
+    p.sessionId
+    
+  );
+
+  window.lastBlockEndAt = Date.now();
+  window.lastBlockStudySec = p.actualSec;
+
+  if (typeof window.saveBlockToFirebaseV2 === "function") {
+    await window.saveBlockToFirebaseV2({
+      ...p,
+      rating
+    });
+  }
+
+  if (typeof window.postBlockCoach === "function") {
+    window.postBlockCoach();
+  }
+  window.blockSessionId = null;
+};
+
+window.submitRating = async function(rating) {
+  const modal = document.getElementById("rateModal");
+  if (modal) modal.style.display = "none";
+
+  if (!window.pendingSavePayload) return;
+
+  const p = window.pendingSavePayload;
+  window.pendingSavePayload = null;
+
+  await window.handleBlock(p, rating);
+};
+
+window.postBlockCoach = function(){
+  window.showToast(
+    `휴식은 ${window.userOptimalBreak.min}~${window.userOptimalBreak.max}분이 가장 좋아요. 그 안에 다음 블록을 시작해봐요!`,
+    "info",
+    4500
+  );
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.renderCategories?.();
+
+  const firstMachineBtn = document.querySelector('.timer-machine-head .btn-machine');
+  if (firstMachineBtn) firstMachineBtn.classList.add('active');
+
+  initMiniCalendar?.();
+  window.startBreakWatch?.();
+
+  const toastHost = document.getElementById("toastHost");
+  if (toastHost) {
+    toastHost.onclick = () => { window.location.href = "analysis.html"; };
+  }
+});
+
+window.setBlockButtonsDisabled = function(disabled){
+  document.querySelectorAll('.btn-machine').forEach(btn => {
+    btn.disabled = disabled;
+    btn.style.pointerEvents = disabled ? 'none' : 'auto';
+    btn.style.opacity = disabled ? '0.45' : '1';
+  });
+};
+  </script>
+
+  <!-- ============ FIREBASE MODULE (FIXED CATEGORY + NULL-SAFE) ============ -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      query,
+      where,
+      getDocs,
+      Timestamp,
+      orderBy,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDcDK7O30Mqc3F4QYHE_hIW3sdC2XUATHg",
+      authDomain: "blocktime-32ccd.firebaseapp.com",
+      projectId: "blocktime-32ccd",
+      storageBucket: "blocktime-32ccd.firebasestorage.app",
+      messagingSenderId: "749078033408",
+      appId: "1:749078033408:web:0130d9e907080b62df54e5",
+      measurementId: "G-QV3HCCEF4H"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.db = db;
+    window.Timestamp = Timestamp;
+
+    onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        window.location.href = "index.html";
+      } else {
+        window.currentUser = user;
+        console.log("Logged in:", user.email);
+
+        if (typeof window.loadWeekData === 'function') window.loadWeekData(new Date());
+        if (typeof window.updateGlobalReport === 'function') window.updateGlobalReport();
+      }
+    });
+
+    window.saveBlockToFirebaseV2 = async function(payload) {
+      if (!window.db || !window.currentUser) return;
+
+      const {
+        sTime, isFailed, actualSec, isExtended,
+        catName, plannedDuration,
+        rating
+      } = payload;
+
+      const blockData = {
+        userId: window.currentUser.uid,
+        userEmail: window.currentUser.email,
+        startTime: Timestamp.fromDate(sTime),
+        endTime: Timestamp.fromDate(new Date(sTime.getTime() + actualSec * 1000)),
+        duration: actualSec,
+        category: catName || "Focus",
+        plannedDuration: plannedDuration || window.currentBlockSeconds,
+        isFailed: !!isFailed,
+        isSuccess: !isFailed,
+        isExtended: !!isExtended,
+        endedBy: payload.endedBy || "timer",
+        rating: Number(rating || 0),
+        breakSeconds: Number(window.currentBreakSeconds || 0),
+        RR: Number(window.currentRR || 0),
+        sessionId: window.currentSessionId || null,
+        createdAt: serverTimestamp()
+      };
+
+      try {
+        await addDoc(collection(db, "focus_logs"), blockData);
+        console.log("Firebase Save Success (v2)");
+        if (typeof window.updateGlobalReport === 'function') window.updateGlobalReport();
+      } catch (e) {
+        console.error("Firebase Save Error:", e);
+      }
+    };
+
+    window.saveBlockToFirebase = async function(sTime, isFailed, actualSec, isExtended) {
+      return window.saveBlockToFirebaseV2({
+        sTime,
+        isFailed,
+        actualSec,
+        isExtended,
+        catName: window.selectedCategory || "Focus",
+        plannedDuration: window.currentBlockSeconds,
+        rating: window.currentRating || 0,
+        endedBy: "timer"
+      });
+    };
+
+    window.loadWeekData = async function(baseDate) {
+      if (!window.currentUser) return;
+      if (typeof window.clearPlanner === 'function') window.clearPlanner();
+
+      const startOfWeek = new Date(baseDate);
+      const day = startOfWeek.getDay();
+      const diff = startOfWeek.getDate() - day + (day === 0 ? -6 : 1);
+      startOfWeek.setDate(diff);
+      startOfWeek.setHours(0, 0, 0, 0);
+
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 7);
+
+      try {
+        const q = query(
+          collection(db, "focus_logs"),
+          where("userId", "==", window.currentUser.uid),
+          where("startTime", ">=", Timestamp.fromDate(startOfWeek)),
+          where("startTime", "<", Timestamp.fromDate(endOfWeek)),
+          orderBy("startTime", "asc")
+        );
+
+        const querySnapshot = await getDocs(q);
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          if (typeof window.drawBlock === 'function') {
+            window.drawBlock(
+              data.startTime.toDate(),
+              data.isFailed,
+              data.duration,
+              data.category,
+              data.isExtended || false,
+              data.plannedDuration || 1200,
+              data.sessionId || null
+            );
+          }
+        });
+      } catch (e) {
+        console.error("Load Week Data Error:", e);
+      }
+    };
+
+    window.updateGlobalReport = async function() {
+      console.log("Button recognized! Starting report...");
+      if(!window.currentUser) return;
+
+      const display = document.getElementById('peakTimeDisplay');
+      const totalDisplay = document.getElementById('monthlyTotal');
+
+      try {
+        const fourteenDaysAgo = new Date();
+        fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
+
+        const q = query(
+          collection(db, "focus_logs"),
+          where("userId", "==", window.currentUser.uid),
+          where("startTime", ">=", Timestamp.fromDate(fourteenDaysAgo))
+        );
+
+        const querySnapshot = await getDocs(q);
+        const hourlyStats = Array(24).fill(0);
+
+        querySnapshot.forEach((doc) => {
+          const data = doc.data();
+          const hour = data.startTime.toDate().getHours();
+          hourlyStats[hour] += (data.duration || 0);
+        });
+
+        const maxVal = Math.max(...hourlyStats);
+
+        if (display && maxVal > 0) {
+          const peakHour = hourlyStats.indexOf(maxVal);
+          const endHour = (peakHour + 1) % 24;
+          display.innerText = `${String(peakHour).padStart(2,'0')}:00 - ${String(endHour).padStart(2,'0')}:00`;
+        } else if (display) {
+          display.innerText = "분석 데이터 없음";
+        }
+
+        if (totalDisplay) {
+          const totalMinutes = Math.floor(hourlyStats.reduce((a, b) => a + b, 0) / 60);
+          totalDisplay.innerText = `${totalMinutes} Minutes`;
+        }
+      } catch (e) {
+        console.error("Global Report Error:", e);
+      }
+    };
+
+    window.handleLogout = async function() {
+      if (!confirm("Logout?")) return;
+      try {
+        await signOut(auth);
+        window.location.replace("index.html");
+      } catch (e) {
+        alert("Logout failed");
+      }
+    };
+  </script>
+</body>
+</html>

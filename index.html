@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>Login - Block Mode</title>
+  <style>
+    body { display: flex; align-items: center; justify-content: center; height: 100vh; background: #f1f5f9; font-family: sans-serif; margin: 0; }
+    .login-card { background: white; padding: 40px; border-radius: 25px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); text-align: center; width: 320px; }
+    input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+    .btn-login { width: 100%; padding: 12px; background: #000; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+    .btn-signup { background: none; border: none; color: #64748b; font-size: 13px; cursor: pointer; margin-top: 15px; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <h1 style="font-size: 24px; font-weight: 800;">Block Mode</h1>
+    <p style="color: #64748b; font-size: 14px; margin-bottom: 20px;">당신의 몰입을 시각화하세요.</p>
+    
+    <input type="email" id="email" placeholder="이메일">
+    <input type="password" id="password" placeholder="비밀번호">
+    
+    <button class="btn-login" onclick="handleEmailLogin()">로그인</button>
+    <button class="btn-signup" onclick="handleSignUp()">이메일로 회원가입</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+    const firebaseConfig = { 
+
+    
+    apiKey: "AIzaSyDcDK7O30Mqc3F4QYHE_hIW3sdC2XUATHg",
+    authDomain: "blocktime-32ccd.firebaseapp.com",
+    projectId: "blocktime-32ccd",
+    storageBucket: "blocktime-32ccd.firebasestorage.app",
+    messagingSenderId: "749078033408",
+    appId: "1:749078033408:web:0130d9e907080b62df54e5",
+    measurementId: "G-QV3HCCEF4H"
+  };
+
+        // 여기에 본인의 Firebase Config 정보를 꼭 넣어주세요!
+    
+    
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    // 로그인 함수
+    window.handleEmailLogin = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (e) {
+        alert("로그인 실패: " + e.message);
+      }
+    };
+
+    // 회원가입 함수
+    window.handleSignUp = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      if (confirm("이 정보로 회원가입 하시겠습니까?")) {
+        try {
+          await createUserWithEmailAndPassword(auth, email, password);
+          alert("회원가입 성공! 자동으로 로그인됩니다.");
+        } catch (e) {
+          alert("회원가입 실패: " + e.message);
+        }
+      }
+    };
+
+    // 로그인 상태 감시 및 페이지 이동
+    onAuthStateChanged(auth, (user) => {
+  if (user) {
+    // 절대 주소 대신 파일 이름만 딱 써주세요.
+    window.location.assign("main.html"); 
+  }
+});
+  </script>
+</body>
+</html>
